@@ -35,6 +35,6 @@ export async function api<T = any>(method: string, path: string, body?: unknown)
   }
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && token) onUnauthorized?.();
-  if (!res.ok) throw new ApiError(res.status, data.error ?? 'Something went wrong');
+  if (!res.ok) throw new ApiError(res.status, data.error ?? `Something went wrong (error ${res.status}). Please try again.`);
   return data as T;
 }
