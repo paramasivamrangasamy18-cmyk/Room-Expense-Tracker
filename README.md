@@ -1,56 +1,99 @@
-# Welcome to your Expo app 👋
+# Room Expenses
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Split room rent, common bills, groceries and daily food among roommates, month by month.
+One codebase gives the website, the Android app and the iPhone app (Expo), with an API on
+Vercel and a Postgres database on Neon. Everything here runs on free plans.
 
-## Get started
+## How the split works
 
-1. Install dependencies
+- **Common entries** (the default) are shared by everyone staying the full month.
+  Common share = common total ÷ members with *Odd man* off. Every full-month member,
+  odd man included, pays that share; what the odd men pay goes into the **room fund**.
+- **Specified entries** (Common off) are split equally among only the people ticked,
+  for example a day's food for those who ate.
+- **Common monthly charges** (rent, Wi-Fi, maid) are set once by the room admin and added
+  on the 1st of each month. An amount change applies from the month you choose.
+  Bills like electricity can be marked "amount varies"; the app asks for each month's figure.
+- Someone who moves in mid-month joins common entries from the next full month.
+- Entries paid by "Room fund" are not split; they only reduce the fund.
+- **Settle-up** lists the fewest payments; the fund keeper (room admin by default)
+  also collects the room fund. "Mark paid" records a payment.
 
-   ```bash
-   npm install
-   ```
+The rules live in `shared/split.ts` and are tested in `tests/split.test.ts`, including the
+worked example from the plan document.
 
-2. Start the app
+## Project layout
 
-   ```bash
-   npx expo start
-   ```
+| Path | What it is |
+| --- | --- |
+| `src/app/` | Expo Router screens: sign in, rooms, Month, Add, Expenses, Room |
+| `src/lib/`, `src/ui/` | API client, session, formatting, shared UI |
+| `shared/split.ts` | The monthly split engine (money in paise) |
+| `server/` | API routes, auth (email + password, JWT), database schema |
+| `api/index.ts` | The Vercel Function that serves every `/api/*` request |
+| `scripts/migrate.ts` | Creates the tables in Neon |
+| `scripts/local-server.mts` | Runs the whole app locally with an in-memory database |
+| `tests/` | Split engine tests and full API tests against an in-memory Postgres |
 
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Try it on your computer (no accounts needed)
 
 ```bash
-npm run reset-project
+npm install
+npm test               # 18 tests
+npm run build:web
+npm run local          # open http://localhost:8787
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+## Deploy for free
 
-### Other setup steps
+### 1. Database: Neon
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+1. Sign up at [neon.com](https://neon.com) (free plan, no card).
+2. Create a project in the **AWS Asia Pacific (Singapore)** region.
+3. Copy the connection string from **Connect** (it starts with `postgresql://`).
+4. Create the tables once:
+   ```bash
+   DATABASE_URL="postgresql://..." npm run db:migrate
+   ```
 
-## Learn more
+### 2. Website and API: Vercel
 
-To learn more about developing your project with Expo, look at the following resources:
+1. Push this repository to GitHub.
+2. In [Vercel](https://vercel.com) (Hobby plan), **Add New → Project**, import the repository.
+   `vercel.json` already sets the build command and output folder.
+3. Under **Environment Variables** add:
+   - `DATABASE_URL`: the Neon connection string
+   - `JWT_SECRET`: a long random string (`openssl rand -base64 32`)
+4. Deploy. The site and API are live at `https://<project>.vercel.app`.
+   Every push to `main` redeploys.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+### 3. Android app: Expo (EAS)
 
-## Join the community
+1. Put your Vercel address in `eas.json` (`EXPO_PUBLIC_API_URL`, both profiles).
+2. Build an installable APK in the cloud (free plan: 15 Android builds a month):
+   ```bash
+   npx eas-cli@latest login
+   npx eas-cli@latest build -p android --profile apk
+   ```
+3. Share the download link from the build page with roommates; they open it on their phone
+   and install (Android asks to allow installs from that source once).
 
-Join our community of developers creating universal apps.
+### 4. iPhone
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Open the Vercel website in Safari, then **Share → Add to Home Screen**.
+A native iPhone app needs the Apple Developer Program (US$99 a year).
+
+### Later, if you want
+
+- Google Play listing: US$25 once, after a 14-day closed test with 12 testers.
+- Google sign-in, UPI pay links, a custom domain.
+
+## Using the app
+
+1. Create an account, then **Start a new room**. You become the admin.
+2. In **Room**, add roommates (with their move-in date), turn on **Odd man** for whoever
+   needs it, choose who holds the room fund, and add monthly charges like rent.
+3. Share the invite code. Each roommate creates an account, enters the code and picks
+   their name from the list.
+4. Anyone can add expenses in **Add**. Use **Daily food** for meals: untick who did not eat.
+5. **Month** shows each person's share, paid, balance, the room fund, and who pays whom.
